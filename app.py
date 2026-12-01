@@ -1451,7 +1451,11 @@ class ExternalYoutubeDL:
     def __enter__(self): return self
     def __exit__(self, *args): return False
     def command(self):
-        return [str(Path(pasta_aplicativo()) / 'tools' / 'yt-dlp.exe'), '--ignore-config', '--no-playlist', '--no-warnings']
+        tools = Path(pasta_aplicativo()) / 'tools'
+        cmd = [str(tools / 'yt-dlp.exe'), '--ignore-config', '--no-playlist']
+        deno = tools / 'deno.exe'
+        if deno.is_file(): cmd += ['--js-runtimes', 'deno:' + str(deno)]
+        return cmd
     def extract_info(self, url, download=False):
         p = subprocess.run(self.command()+['--dump-single-json','--skip-download','--',url], capture_output=True, encoding='utf-8', errors='replace', timeout=120, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0), check=True)
         return json.loads(p.stdout)
@@ -2067,7 +2071,7 @@ class DownloadWorker(QThread):
             return "bestvideo[height<=480]+bestaudio/best[height<=480]"
         if q == "MP3":
             return "bestaudio/best"
-        return "best[ext=mp4]/best"
+        return "bestvideo+bestaudio/best"
 
     def _encontrar_arquivo_final(self, caminho_saida, qualidade):
         pasta = os.path.dirname(caminho_saida)
@@ -2951,6 +2955,7 @@ class IdiomaInicialDialog(QDialog):
 # Component installer. GitHub release asset digests are required; VLC uses its
 # publisher SHA-256 sidecar. Never execute an unverified downloaded archive.
 COMPONENTS = {
+    'Deno': ('denoland/deno', 'deno-x86_64-pc-windows-msvc.zip', 'tools/deno.exe'),
     'yt-dlp': ('yt-dlp/yt-dlp', 'yt-dlp.exe', 'tools/yt-dlp.exe'),
     'gallery-dl': ('mikf/gallery-dl', 'gallery-dl.exe', 'tools/gallery-dl.exe'),
     'FFmpeg': ('GyanD/codexffmpeg', 'ffmpeg-release-essentials.zip', 'ffmpeg/ffmpeg.exe'),
@@ -2964,7 +2969,27 @@ def component_present(name):
     paths=[COMPONENTS[name][2]]
     if name=='FFmpeg': paths+=['ffmpeg/ffprobe.exe']
     if name=='VLC': paths+=['vlc_embedded/libvlccore.dll','vlc_embedded/plugins']
-    return all((root/p).exists() for p in paths)
+    if not all((root/p).exists() for p in paths): return False
+    if name == 'Deno':
+        try:
+            validate_deno(root / paths[0])
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            return False
+    return True
+
+def validate_deno(path):
+    # Inspect PE machine before execution to avoid Windows architecture dialogs.
+    with path.open('rb') as f:
+        if f.read(2) != b'MZ': raise RuntimeError('Invalid Deno executable')
+        f.seek(60); offset = int.from_bytes(f.read(4), 'little')
+        f.seek(offset)
+        if f.read(4) != b'PE\x00\x00' or f.read(2) != b'\x64\x86':
+            raise RuntimeError('Deno must be Windows x64 (AMD64)')
+    result = subprocess.run([str(path), '--version'], capture_output=True, text=True,
+                            encoding='utf-8', errors='replace', timeout=10,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
+    if not result.stdout.startswith('deno '): raise RuntimeError('Deno version check failed')
+    return result.stdout.splitlines()[0]
 
 def fetch_bytes(url):
     if not url.startswith('https://'): raise RuntimeError('HTTPS required')
@@ -3032,10 +3057,14 @@ def install_component(name, progress):
                     p=Path(i.filename.replace('\\','/'))
                     if p.is_absolute() or '..' in p.parts or ':' in i.filename or (i.external_attr>>16)&0o170000==0o120000: raise RuntimeError('Unsafe archive')
                 z.extractall(stage)
-            target={'FFmpeg':'ffmpeg.exe','aria2':'aria2c.exe','VLC':'libvlc.dll'}[name]
+            target={'FFmpeg':'ffmpeg.exe','aria2':'aria2c.exe','VLC':'libvlc.dll','Deno':'deno.exe'}[name]
             found=list(stage.rglob(target))
             if len(found)!=1: raise RuntimeError('Unexpected archive layout')
             if name=='aria2': os.replace(found[0],root/target)
+            elif name=='Deno':
+                validate_deno(found[0])
+                dest=root/COMPONENTS[name][2]; dest.parent.mkdir(exist_ok=True)
+                os.replace(found[0],dest)
             else:
                 src=found[0].parent
                 if name=='FFmpeg' and not (src/'ffprobe.exe').is_file(): raise RuntimeError('FFprobe missing')
@@ -3121,7 +3150,7 @@ class ComponentDialog(QDialog):
 
 
 def setup_components(parent=None,update=False):
-    names=[n for n in COMPONENTS if not component_present(n) or (update and n in ('yt-dlp','gallery-dl'))]
+    names=[n for n in COMPONENTS if not component_present(n) or (update and n in ('yt-dlp','gallery-dl','Deno'))]
     if names: ComponentDialog(names,parent).exec()
 
 
