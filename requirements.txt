@@ -1,0 +1,9 @@
+# Release candidate runtime dependencies.
+# Versions reported by developer; installation not verified.
+PyQt6==6.12.1
+PyQt6-Fluent-Widgets==1.11.3
+python-vlc==3.0.21203
+Pillow==13.0.0
+beautifulsoup4==4.15.0
+pyperclip==1.11.0
+# yt-dlp and gallery-dl intentionally external in final architecture.

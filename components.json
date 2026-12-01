@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "components": {
+    "yt-dlp": {
+      "api": "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
+      "assets": [
+        "yt-dlp.exe"
+      ]
+    },
+    "gallery-dl": {
+      "api": "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest",
+      "assets": [
+        "gallery-dl_windows.exe",
+        "gallery-dl.exe",
+        "gallery-dl_windows_x64.exe"
+      ]
+    },
+    "FFmpeg": {
+      "url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+      "checksum_url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256"
+    },
+    "aria2": {
+      "url": "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
+      "sha256": "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288",
+      "version": "1.37.0"
+    },
+    "VLC": {
+      "url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip",
+      "checksum_url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip.sha256",
+      "version": "3.0.24"
+    }
+  }
+}
